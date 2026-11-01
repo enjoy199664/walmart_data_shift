@@ -1,6 +1,6 @@
 # Walmart Store Sales — Data Shift & Propensity Score Weighting
 
-평가 데이터의 변수 패턴을 닮은 학습 데이터 샘플을 모델에게 별도로 알려준다면, 별도로 알려주지 않은 모델과 비교했을 때 성능적으로 우위를 보이는가?
+평가 데이터의 변수 패턴을 닮은 학습 데이터 샘플을 모델에게 별도로 알려준다면 (성향점수 개념을 모델링에 도입한다면), 별도로 알려주지 않은 모델과 비교했을 때 성능적으로 우위를 보이는가?
 
 > 세부 EDA 과정, PSI/Wasserstein/Adversarial Validation 전체 수치, propensity score 재실험 상세 결과는 [docs/DETAILED_ANALYSIS.md](docs/DETAILED_ANALYSIS.md) 참고
 
@@ -14,7 +14,7 @@
 | Weighted (1차) | 93,964,522.55 | **+31.86% 악화** |
 | Weighted (스무딩+clip 강화 후) | 76,903,000.56 | +7.9% 악화 (1차 대비 약 18% 개선) |
 
-- **data shift가 존재한다는 사실 자체가 propensity score weighting의 효과를 보장하지 않는다**는 것을 확인. 오히려 data shift가 지나치게 뚜렷해 Adversarial Validation 모델이 train/val을 거의 완벽히 분류(AUC ≈ 1)하는 경우, propensity score가 양극단으로 쏠려 sample_weight가 극소수 표본에만 집중되고 실질적 학습 표본이 크게 줄어 일반화 성능이 오히려 저해됨
+- **data shift가 존재한다는 사실 자체가 propensity score weighting의 효과를 보장하지 않는다**는 것을 확인. 오히려 data shift가 지나치게 뚜렷해 Adversarial Validation 모델 (train과 test 데이터를 분류하는데 기여하는 변수를 찾는 모델, 성향점수 부여 모델)이 train/val을 거의 완벽히 분류(AUC ≈ 1)하는 경우, propensity score가 양극단으로 쏠려 sample_weight가 극소수 표본에만 집중되고 실질적 학습 표본이 크게 줄어 일반화 성능이 오히려 저해됨
 - propensity_score 히스토그램 확인 결과 **0 근처와 1 근처에만 몰린 쌍봉(bimodal) 분포**, 0.2~0.8 중간 구간은 거의 비어있음 — 스무딩(제곱근 변환)과 clip 기준 강화(99th→90th percentile)로 1차 대비 약 18% 개선했으나 baseline은 여전히 못 넘음
 - 근본 원인은 **AV 모델의 과도한 분류력과 그로 인한 표본의 이분법적 분포**로, weighting 계산 이후 단계의 후처리로는 완전히 해결되지 않는 구조적 한계로 판단
 
@@ -70,7 +70,7 @@
 
 ## 결론
 
-Data shift 검증 결과 temperature, fuel_price, cpi, unemployment 네 변수만으로 2010/2011년과 2012년 데이터가 거의 완벽히 분류될 만큼(AUC≈1) 뚜렷한 shift가 확인되었습니다. 이 뚜렷함이 오히려 propensity score weighting의 발목을 잡았습니다 — AV 모델이 분리 경계를 너무 정확히 학습해버려 propensity score가 양극단(매우 닮음/매우 안 닮음)으로만 쏠렸고, 그 결과 실질적으로 전체 데이터의 약 21%만으로 학습하는 것과 같은 효과가 발생해 WMSE가 baseline 대비 약 32% 악화되었습니다. 스무딩과 clip 강화로 이 쏠림을 일부 완화해 1차 대비 약 18% 개선했으나, 근본 원인인 "표본의 이분법적 분포"는 후처리로 해결되지 않는 구조적 한계로 남았습니다. 이번 실험은 "data shift가 존재하면 무조건 weighting이 도움될 것"이라는 직관이 항상 성립하지 않으며, **AV 모델의 분류력이 지나치게 높은 경우 오히려 weighting이 역효과를 낼 수 있다**는 것을 실증적으로 보여줍니다.
+Data shift 검증 결과 temperature, fuel_price, cpi, unemployment 네 변수만으로 2010/2011년과 2012년 데이터가 거의 완벽히 분류될 만큼(AUC≈1) 뚜렷한 분포 shift가 확인되었습니다. 이 뚜렷함이 오히려 propensity score weighting의 발목을 잡았습니다 — AV 모델이 분리 경계를 너무 정확히 학습해버려 propensity score가 양극단(매우 닮음/매우 안 닮음)으로만 쏠렸고, 그 결과 실질적으로 전체 데이터의 약 21%만으로 학습하는 것과 같은 효과가 발생해 WMSE가 baseline 대비 약 32% 악화되었습니다. 스무딩과 clip 강화로 이 쏠림을 일부 완화해 1차 대비 약 18% 개선했으나, 근본 원인인 "표본의 이분법적 분포"는 후처리로 해결되지 않는 구조적 한계로 남았습니다. 이번 실험은 "data shift가 존재하면 무조건 weighting이 도움될 것"이라는 직관이 항상 성립하지 않으며, **AV 모델의 분류력이 지나치게 높은 경우 오히려 weighting이 역효과를 낼 수 있다**는 것을 보여줍니다. 
 
 ## 후속 실험 아이디어
 
